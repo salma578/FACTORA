@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: factora-api
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: waitress-serve --listen=0.0.0.0:$PORT backend.app:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: FRONTEND_ORIGIN
+        value: https://factora.vercel.app
+      - key: CORS_ORIGINS
+        value: https://factora.vercel.app
+      - key: ENABLE_DATABASE
+        value: "true"
+      - key: MONGODB_DATABASE
+        value: factora_db
+      - key: MONGODB_URI
+        sync: false

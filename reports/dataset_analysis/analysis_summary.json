@@ -1,0 +1,341 @@
+{
+  "dataset_files": {
+    "fake": {
+      "filename": "Fake.csv",
+      "rows": 23481,
+      "columns": [
+        "title",
+        "text",
+        "subject",
+        "date"
+      ],
+      "missing_values": {
+        "title": {
+          "count": 0,
+          "percent": 0.0
+        },
+        "text": {
+          "count": 630,
+          "percent": 2.683
+        },
+        "subject": {
+          "count": 0,
+          "percent": 0.0
+        },
+        "date": {
+          "count": 0,
+          "percent": 0.0
+        }
+      }
+    },
+    "real": {
+      "filename": "True.csv",
+      "rows": 21417,
+      "columns": [
+        "title",
+        "text",
+        "subject",
+        "date"
+      ],
+      "missing_values": {
+        "title": {
+          "count": 0,
+          "percent": 0.0
+        },
+        "text": {
+          "count": 1,
+          "percent": 0.0047
+        },
+        "subject": {
+          "count": 0,
+          "percent": 0.0
+        },
+        "date": {
+          "count": 0,
+          "percent": 0.0
+        }
+      }
+    }
+  },
+  "total_articles": 44898,
+  "class_distribution": {
+    "fake": 23481,
+    "real": 21417
+  },
+  "class_distribution_percent": {
+    "fake": 52.3,
+    "real": 47.7
+  },
+  "missing_values_file": "missing_values.csv",
+  "duplicate_analysis": {
+    "exact_normalized_title_and_text": {
+      "duplicate_groups": 5307,
+      "duplicate_rows_beyond_first": 5798,
+      "conflicting_label_groups": 0,
+      "rows_in_conflicting_groups": 0
+    },
+    "exact_normalized_text": {
+      "duplicate_groups": 5139,
+      "duplicate_rows_beyond_first": 5630,
+      "conflicting_label_groups": 0,
+      "rows_in_conflicting_groups": 0
+    },
+    "exact_normalized_title": {
+      "duplicate_groups": 5631,
+      "duplicate_rows_beyond_first": 6173,
+      "conflicting_label_groups": 0,
+      "rows_in_conflicting_groups": 0
+    }
+  },
+  "text_length_words": {
+    "fake": {
+      "count": 23481,
+      "mean_words": 423.2,
+      "median_words": 363.0,
+      "p95_words": 926.0,
+      "empty_articles": 630
+    },
+    "real": {
+      "count": 21417,
+      "mean_words": 385.64,
+      "median_words": 359.0,
+      "p95_words": 894.0,
+      "empty_articles": 1
+    }
+  },
+  "category_analysis": {
+    "column": "subject",
+    "unique_nonempty_values": 8,
+    "strongly_class_associated_values_at_95_percent": [
+      {
+        "value": "Government News",
+        "total": 1570,
+        "fake_count": 1570,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "Middle-east",
+        "total": 778,
+        "fake_count": 778,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "News",
+        "total": 9050,
+        "fake_count": 9050,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "US_News",
+        "total": 783,
+        "fake_count": 783,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "left-news",
+        "total": 4459,
+        "fake_count": 4459,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "politics",
+        "total": 6841,
+        "fake_count": 6841,
+        "real_count": 0,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "politicsNews",
+        "total": 11272,
+        "fake_count": 0,
+        "real_count": 11272,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "worldnews",
+        "total": 10145,
+        "fake_count": 0,
+        "real_count": 10145,
+        "dominant_class_share": 1.0
+      }
+    ],
+    "top_values": [
+      {
+        "value": "Government News",
+        "fake_count": 1570,
+        "real_count": 0,
+        "total": 1570,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "Middle-east",
+        "fake_count": 778,
+        "real_count": 0,
+        "total": 778,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "News",
+        "fake_count": 9050,
+        "real_count": 0,
+        "total": 9050,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "US_News",
+        "fake_count": 783,
+        "real_count": 0,
+        "total": 783,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "left-news",
+        "fake_count": 4459,
+        "real_count": 0,
+        "total": 4459,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "politics",
+        "fake_count": 6841,
+        "real_count": 0,
+        "total": 6841,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "politicsNews",
+        "fake_count": 0,
+        "real_count": 11272,
+        "total": 11272,
+        "dominant_class_share": 1.0
+      },
+      {
+        "value": "worldnews",
+        "fake_count": 0,
+        "real_count": 10145,
+        "total": 10145,
+        "dominant_class_share": 1.0
+      }
+    ]
+  },
+  "source_analysis": {
+    "available": false,
+    "reason": "No publisher/source column is present."
+  },
+  "publication_dates": {
+    "available": true,
+    "parsed_count": 44888,
+    "unparsed_count": 10,
+    "earliest": "2015-03-31T00:00:00+00:00",
+    "latest": "2018-02-19T00:00:00+00:00",
+    "by_class": {
+      "fake": {
+        "parsed_count": 23471,
+        "earliest": "2015-03-31T00:00:00+00:00",
+        "latest": "2018-02-19T00:00:00+00:00"
+      },
+      "real": {
+        "parsed_count": 21417,
+        "earliest": "2016-01-13T00:00:00+00:00",
+        "latest": "2017-12-31T00:00:00+00:00"
+      }
+    },
+    "year_distribution_file": "publication_year_distribution.csv"
+  },
+  "wire_service_marker_prevalence": {
+    "Reuters": {
+      "fake": {
+        "articles_with_marker": 322,
+        "class_article_count": 23481,
+        "percent_of_class": 1.3713
+      },
+      "real": {
+        "articles_with_marker": 21378,
+        "class_article_count": 21417,
+        "percent_of_class": 99.8179
+      }
+    },
+    "Associated Press": {
+      "fake": {
+        "articles_with_marker": 285,
+        "class_article_count": 23481,
+        "percent_of_class": 1.2137
+      },
+      "real": {
+        "articles_with_marker": 89,
+        "class_article_count": 21417,
+        "percent_of_class": 0.4156
+      }
+    },
+    "Agence France-Presse": {
+      "fake": {
+        "articles_with_marker": 2,
+        "class_article_count": 23481,
+        "percent_of_class": 0.0085
+      },
+      "real": {
+        "articles_with_marker": 0,
+        "class_article_count": 21417,
+        "percent_of_class": 0.0
+      }
+    }
+  },
+  "samples": [
+    {
+      "label": "Fake",
+      "title": " Donald Trump Sends Out Embarrassing New Year’s Eve Message; This is Disturbing",
+      "text_excerpt": "Donald Trump just couldn t wish all Americans a Happy New Year and leave it at that. Instead, he had to give a shout out to his enemies, haters and  the very dishonest fake news media.  The former reality show star had just one job to do and he couldn t do it. As our Country rapidly grows stronger and smarter, I want to wish all of my friends, supporters, enemies, haters, and even the very dishonest Fake News Media, a Happy and Healthy New Year,  President Angry Pants tweeted.  2018 will be a gr"
+    },
+    {
+      "label": "Fake",
+      "title": " Drunk Bragging Trump Staffer Started Russian Collusion Investigation",
+      "text_excerpt": "House Intelligence Committee Chairman Devin Nunes is going to have a bad day. He s been under the assumption, like many of us, that the Christopher Steele-dossier was what prompted the Russia investigation so he s been lashing out at the Department of Justice and the FBI in order to protect Trump. As it happens, the dossier is not what started the investigation, according to documents obtained by the New York Times.Former Trump campaign adviser George Papadopoulos was drunk in a wine bar when he"
+    },
+    {
+      "label": "Fake",
+      "title": " Sheriff David Clarke Becomes An Internet Joke For Threatening To Poke People ‘In The Eye’",
+      "text_excerpt": "On Friday, it was revealed that former Milwaukee Sheriff David Clarke, who was being considered for Homeland Security Secretary in Donald Trump s administration, has an email scandal of his own.In January, there was a brief run-in on a plane between Clarke and fellow passenger Dan Black, who he later had detained by the police for no reason whatsoever, except that maybe his feelings were hurt. Clarke messaged the police to stop Black after he deplaned, and now, a search warrant has been executed"
+    },
+    {
+      "label": "Real",
+      "title": "As U.S. budget fight looms, Republicans flip their fiscal script",
+      "text_excerpt": "WASHINGTON (Reuters) - The head of a conservative Republican faction in the U.S. Congress, who voted this month for a huge expansion of the national debt to pay for tax cuts, called himself a “fiscal conservative” on Sunday and urged budget restraint in 2018. In keeping with a sharp pivot under way among Republicans, U.S. Representative Mark Meadows, speaking on CBS’ “Face the Nation,” drew a hard line on federal spending, which lawmakers are bracing to do battle over in January. When they retur"
+    },
+    {
+      "label": "Real",
+      "title": "U.S. military to accept transgender recruits on Monday: Pentagon",
+      "text_excerpt": "WASHINGTON (Reuters) - Transgender people will be allowed for the first time to enlist in the U.S. military starting on Monday as ordered by federal courts, the Pentagon said on Friday, after President Donald Trump’s administration decided not to appeal rulings that blocked his transgender ban. Two federal appeals courts, one in Washington and one in Virginia, last week rejected the administration’s request to put on hold orders by lower court judges requiring the military to begin accepting tra"
+    },
+    {
+      "label": "Real",
+      "title": "Senior U.S. Republican senator: 'Let Mr. Mueller do his job'",
+      "text_excerpt": "WASHINGTON (Reuters) - The special counsel investigation of links between Russia and President Trump’s 2016 election campaign should continue without interference in 2018, despite calls from some Trump administration allies and Republican lawmakers to shut it down, a prominent Republican senator said on Sunday. Lindsey Graham, who serves on the Senate armed forces and judiciary committees, said Department of Justice Special Counsel Robert Mueller needs to carry on with his Russia investigation w"
+    }
+  ],
+  "findings_and_limitations": [
+    "The dataset labels are inherited from the source files (Fake.csv=0, True.csv=1); they are dataset labels, not independent fact-checks.",
+    "Check the saved category/source distributions for class-specific metadata. Values associated with only one label can become shortcuts if included in a model.",
+    "Exact duplicates that occur across labels are reported as conflicting-label groups. Keep duplicates grouped when splitting data in later phases to reduce leakage.",
+    "The dataset contains 5,798 repeated rows beyond the first for identical normalized title and body; keep duplicate groups together during train/test splits.",
+    "The dataset contains 5,630 repeated rows beyond the first for identical normalized body; keep duplicate groups together during train/test splits.",
+    "The files contain no recognized publisher/source column, so source-specific comparisons cannot be established from metadata alone.",
+    "Compare the per-class publication date ranges and yearly counts; differing time periods can act as a dataset shortcut.",
+    "At least one category is at least 95% associated with a class in these data. This is a potential topic/label shortcut, not proof of leakage.",
+    "The text marker 'Reuters' appears in 1.37% of fake-labeled articles and 99.82% of real-labeled articles. This may encode publisher/provenance differences and should not be mistaken for factual evidence."
+  ],
+  "outputs": [
+    "analysis_summary.json",
+    "missing_values.csv",
+    "duplicate_articles.csv",
+    "sample_articles.csv",
+    "class_distribution.png",
+    "text_length_distribution.png",
+    "subject_distribution.csv",
+    "publication_year_distribution.csv"
+  ]
+}

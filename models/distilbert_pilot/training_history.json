@@ -1,0 +1,76 @@
+{
+  "epochs": [
+    {
+      "epoch": 1,
+      "training_loss": 0.6704547749832273,
+      "validation_metrics": {
+        "accuracy": 0.8755760368663594,
+        "precision_real": 0.9141260162601627,
+        "recall_real": 0.8501890359168242,
+        "f1_real": 0.8809990205680706,
+        "precision_macro": 0.8752776624128471,
+        "recall_macro": 0.8778878140477975,
+        "f1_macro": 0.8753171068505589,
+        "confusion_matrix": [
+          [
+            1621,
+            169
+          ],
+          [
+            317,
+            1799
+          ]
+        ],
+        "classification_report": {
+          "potentially_fake": {
+            "precision": 0.8364293085655314,
+            "recall": 0.9055865921787709,
+            "f1-score": 0.8696351931330472,
+            "support": 1790.0
+          },
+          "potentially_real": {
+            "precision": 0.9141260162601627,
+            "recall": 0.8501890359168242,
+            "f1-score": 0.8809990205680706,
+            "support": 2116.0
+          },
+          "accuracy": 0.8755760368663594,
+          "macro avg": {
+            "precision": 0.8752776624128471,
+            "recall": 0.8778878140477975,
+            "f1-score": 0.8753171068505589,
+            "support": 3906.0
+          },
+          "weighted avg": {
+            "precision": 0.8785199981410153,
+            "recall": 0.8755760368663594,
+            "f1-score": 0.8757913269918566,
+            "support": 3906.0
+          }
+        },
+        "probability_mean": {
+          "potentially_fake": 0.49541219305180306,
+          "potentially_real": 0.5045878069100476
+        },
+        "roc_auc": 0.9469025567371767,
+        "calibration": {
+          "brier_score": 0.22777241609546223,
+          "log_loss": 0.6485871627788664,
+          "expected_calibration_error": 0.3497765687906126
+        },
+        "loss": 0.6485871613117223,
+        "inference_timing": {
+          "forward_seconds_total": 1296.3582281000054,
+          "mean_milliseconds_per_article": 331.8889472862277,
+          "evaluated_articles": 3906,
+          "evaluation_batch_size": 2,
+          "device": "cpu",
+          "scope": "aggregate model-forward throughput at the evaluation batch size; excludes tokenization and file loading and is not single-item latency"
+        }
+      },
+      "learning_rate": 0.0,
+      "epoch_duration_seconds": 1342.6529530000007,
+      "selected_as_best_checkpoint": true
+    }
+  ]
+}

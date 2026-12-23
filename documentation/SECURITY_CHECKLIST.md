@@ -1,0 +1,25 @@
+# FACTORA Security Checklist
+
+- [x] `.env` excluded by `.gitignore`
+- [x] `.env.example` uses placeholder values
+- [x] API keys are not exposed in frontend or reports
+- [x] Flask debug mode disabled by default
+- [x] CORS restricted to local frontend origins
+- [x] Request body size limited
+- [x] Input models and IDs validated
+- [x] MongoDB regex text escaped
+- [x] Security headers configured
+- [x] Authentication-specific login, registration, and reset rate limits
+- [x] Private article content disabled by default
+- [x] Bcrypt password hashes; password hashes excluded from API responses
+- [x] HttpOnly, SameSite session cookies with configurable Secure flag
+- [x] CSRF tokens required for state-changing auth and protected data APIs
+- [x] Absolute session expiry and session-version revocation
+- [x] Role checks and owner-scoped record/report queries on the backend
+- [x] No anonymous fallback when the user collection is empty or MongoDB fails
+- [x] Reset tokens are random, hashed, expiring, single-use, and never logged
+- [x] Public registration cannot set an administrator role
+- [ ] SMTP credentials configured and password-reset delivery verified
+- [x] Full multi-account browser workflow and responsive-size matrix rerun
+- [ ] Production HTTPS, origin, and Secure-cookie settings verified on hosting
+- [ ] Public network exposure

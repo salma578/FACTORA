@@ -1,0 +1,9 @@
+dataset,column,missing_count,missing_percent
+Fake.csv,title,0,0.0
+Fake.csv,text,630,2.683
+Fake.csv,subject,0,0.0
+Fake.csv,date,0,0.0
+True.csv,title,0,0.0
+True.csv,text,1,0.0047
+True.csv,subject,0,0.0
+True.csv,date,0,0.0

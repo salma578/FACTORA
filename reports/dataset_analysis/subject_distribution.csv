@@ -1,0 +1,9 @@
+subject,fake_count,real_count,total,dominant_class_share
+politicsNews,0,11272,11272,1.0
+worldnews,0,10145,10145,1.0
+News,9050,0,9050,1.0
+politics,6841,0,6841,1.0
+left-news,4459,0,4459,1.0
+Government News,1570,0,1570,1.0
+US_News,783,0,783,1.0
+Middle-east,778,0,778,1.0

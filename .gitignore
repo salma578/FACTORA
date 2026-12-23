@@ -1,0 +1,55 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.pytest_cache/
+.coverage
+htmlcov/
+
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+dataset/Fake.csv
+dataset/True.csv
+data/colab_upload/*.zip
+models/distilbert/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Frontend
+node_modules/
+dist/
+
+# Datasets
+dataset/
+data/
+
+# Trained models
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.pkl
+*.joblib
+*.zip
+*.onnx
+
+# Temporary files
+*.log
+*.tmp
+.ipynb_checkpoints/
+.vscode/
+
+
+/Fake news project/
