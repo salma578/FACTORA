@@ -280,6 +280,19 @@ function VerifyNewsPage() {
               {result.number_of_distinct_sources} source(s)
             </span>
           </div>
+          {result.news_api_availability?.provider_attribution && (
+            <p className="news-attribution">
+              News metadata provided by{' '}
+              <a
+                href={result.news_api_availability.provider_attribution.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {result.news_api_availability.provider_attribution.name}
+              </a>
+              .
+            </p>
+          )}
 
           {result.retrieved_articles?.length > 0 && (
             <div className="news-card-grid">
@@ -287,7 +300,10 @@ function VerifyNewsPage() {
                 <article className="news-card" key={item.url}>
                   <h3>{item.title || 'Untitled article'}</h3>
                   <p>{item.description || 'No description available.'}</p>
-                  <small>{item.source_name} · {item.published_at}</small>
+                  <small>
+                    {item.source_name} · {item.published_at}
+                    {item.date_source ? ` · ${item.date_source}` : ''}
+                  </small>
                   <span>Relevance: {Math.round(item.relevance_score * 100)}%</span>
                   {item.url && (
                     <a href={item.url} target="_blank" rel="noopener noreferrer">

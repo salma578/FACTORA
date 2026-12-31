@@ -35,13 +35,10 @@ from sklearn.svm import LinearSVC
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+from backend.model_constants import CLASS_NAMES, MODEL_NAMES
+
+
 RANDOM_SEED = 42
-CLASS_NAMES = {0: "potentially_fake", 1: "potentially_real"}
-MODEL_NAMES = {
-    "logistic_regression": "Logistic Regression",
-    "multinomial_naive_bayes": "Multinomial Naive Bayes",
-    "linear_svm_calibrated": "Calibrated Linear SVM",
-}
 
 
 def _model_candidates() -> dict[str, list[dict[str, Any]]]:

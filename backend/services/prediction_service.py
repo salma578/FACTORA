@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
+from backend.config import lightweight_mode_enabled
 from backend.dl_predictor import (
     DEFAULT_DL_MODEL_DIR,
     predict_news_dl,
@@ -18,7 +19,7 @@ from backend.services.model_service import (
     ML_MODEL_IDS,
     get_default_model,
 )
-from backend.train_ml import MODEL_NAMES
+from backend.model_constants import MODEL_NAMES
 
 
 def _selected_ml_model(ml_dir: Path) -> str:
@@ -100,7 +101,21 @@ def predict_one(
     dl_dir: Path = DEFAULT_DL_MODEL_DIR,
 ) -> dict[str, Any]:
     started = perf_counter()
-    default_model = get_default_model(ml_dir, dl_dir)
+    lightweight = lightweight_mode_enabled()
+    default_model = (
+        _selected_ml_model(ml_dir)
+        if lightweight
+        else get_default_model(ml_dir, dl_dir)
+    )
+    if lightweight and requested_model not in {"auto", default_model}:
+        raise APIError(
+            503,
+            "model_unavailable",
+            (
+                "Lightweight deployment mode supports only the validation-selected "
+                f"classical model ({default_model}); DistilBERT and other models are disabled."
+            ),
+        )
     fallback = False
     fallback_reason = None
     if requested_model == "auto":
@@ -171,12 +186,18 @@ def predict_compare(
 ) -> dict[str, Any]:
     started = perf_counter()
     if not requested_models:
-        requested_models = [
-            item
-            for item in (*ML_MODEL_IDS, DL_MODEL_ID)
-            if (ml_dir / f"{item}.joblib").is_file()
-            or item == DL_MODEL_ID
-        ]
+        if lightweight_mode_enabled():
+            selected = _selected_ml_model(ml_dir)
+            requested_models = [
+                selected
+            ] if (ml_dir / f"{selected}.joblib").is_file() else []
+        else:
+            requested_models = [
+                item
+                for item in (*ML_MODEL_IDS, DL_MODEL_ID)
+                if (ml_dir / f"{item}.joblib").is_file()
+                or item == DL_MODEL_ID
+            ]
     predictions = []
     unavailable = []
     for model_id in requested_models:

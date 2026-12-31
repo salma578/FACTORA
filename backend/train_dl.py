@@ -33,7 +33,11 @@ from sklearn.metrics import brier_score_loss, log_loss
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RANDOM_SEED = 42
 DEFAULT_MODEL_NAME = "distilbert/distilbert-base-uncased"
-CLASS_NAMES = {0: "potentially_fake", 1: "potentially_real"}
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+from backend.model_constants import CLASS_NAMES
+
+
 REQUIRED_SPLIT_COLUMNS = {"bert_text", "label", "group_id"}
 MAX_INPUT_LENGTH_DEFAULT = 256
 

@@ -1,6 +1,9 @@
 import unittest
 from unittest.mock import patch
 
+from scipy.sparse import csr_matrix
+from sklearn.feature_extraction.text import TfidfVectorizer
+
 from backend.app import create_app
 from backend.services.explanation_service import explain_prediction
 from backend.services.keyword_highlighter import (
@@ -55,6 +58,26 @@ class ExplainabilityTests(unittest.TestCase):
         self.assertTrue(naive["important_features"])
         self.assertTrue(svm["important_features"])
         self.assertIn("Calibrated probabilities", " ".join(svm["limitations"]))
+
+    def test_direct_explanation_does_not_densify_tfidf_features(self):
+        with patch.object(
+            csr_matrix,
+            "toarray",
+            side_effect=AssertionError("TF-IDF row was densified"),
+        ), patch.object(
+            TfidfVectorizer,
+            "get_feature_names_out",
+            side_effect=AssertionError("Full vocabulary names were materialized"),
+        ):
+            result = explain_prediction(
+                headline="Council approved the transport plan",
+                article="",
+                requested_model="linear_svm_calibrated",
+                method="direct",
+                top_features=8,
+            )
+        self.assertEqual(result["actual_model"], "linear_svm_calibrated")
+        self.assertTrue(result["important_features"])
 
     def test_lime_is_reproducible_and_approximate(self):
         first = explain_prediction(

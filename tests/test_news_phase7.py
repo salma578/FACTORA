@@ -1,7 +1,10 @@
 import json
 import os
 import unittest
+from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from threading import Event
 from unittest.mock import Mock, patch
 
 import requests
@@ -76,6 +79,246 @@ class NewsPhase7Tests(unittest.TestCase):
             first["articles"][0]["published_at"],
             "2026-12-15T10:00:00+00:00",
         )
+        request = session.get.call_args
+        self.assertNotIn("apiKey", request.kwargs["params"])
+        self.assertEqual(request.kwargs["headers"]["X-Api-Key"], "test-key")
+
+    def test_gdelt_search_normalization_attribution_and_cache(self):
+        session = Mock()
+        session.get.return_value = _response(
+            payload={
+                "totalArticles": 3,
+                "articles": [
+                    {
+                        "title": "Council approves transport plan",
+                        "domain": "example.org",
+                        "seendate": "20260609T123000Z",
+                        "url": "https://example.org/article",
+                        "socialimage": "https://example.org/image.jpg",
+                        "language": "English",
+                        "sourcecountry": "US",
+                    },
+                ],
+            }
+        )
+        service = NewsService(provider="gdelt", session=session)
+        from_date = (
+            datetime.now(timezone.utc) - timedelta(days=7)
+        ).date().isoformat()
+
+        first = service.search(
+            "council transport plan",
+            max_results=5,
+            from_date=from_date,
+        )
+        second = service.search(
+            "council transport plan",
+            max_results=5,
+            from_date=from_date,
+        )
+
+        self.assertEqual(first["provider"], "gdelt")
+        self.assertEqual(first["provider_attribution"]["name"], "GDELT Project")
+        self.assertEqual(first["api_total_results"], 3)
+        self.assertEqual(first["articles"][0]["source_name"], "example.org")
+        self.assertEqual(
+            first["articles"][0]["published_at"],
+            "2026-06-09T12:30:00+00:00",
+        )
+        self.assertEqual(first["articles"][0]["date_source"], "GDELT seendate")
+        self.assertEqual(first["articles"][0]["description"], "")
+        self.assertEqual(first["articles"][0]["content"], "")
+        self.assertEqual(second["cache_status"], "hit")
+        self.assertEqual(session.get.call_count, 1)
+        request = session.get.call_args
+        self.assertEqual(request.args[0], "https://api.gdeltproject.org/api/v2/doc/doc")
+        self.assertIn("sourcelang:english", request.kwargs["params"]["query"])
+        self.assertEqual(request.kwargs["params"]["mode"], "ArtList")
+        self.assertEqual(request.kwargs["params"]["format"], "json")
+
+    def test_gdelt_latest_maps_topic_country_and_sort(self):
+        session = Mock()
+        session.get.return_value = _response(
+            payload={
+                "totalArticles": 0,
+                "articles": [],
+            }
+        )
+        service = NewsService(provider="gdelt", session=session)
+
+        result = service.latest(
+            category="technology",
+            country="gb",
+            max_results=3,
+        )
+
+        params = session.get.call_args.kwargs["params"]
+        self.assertEqual(result["provider"], "gdelt")
+        self.assertEqual(
+            params["query"],
+            "technology sourcecountry:UK",
+        )
+        self.assertEqual(params["sort"], "DateDesc")
+        self.assertEqual(params["maxrecords"], 3)
+
+    def test_gdelt_timeout_rate_limit_and_invalid_response(self):
+        timeout = NewsService(
+            provider="gdelt",
+            session=Mock(),
+            retries=0,
+        )
+        timeout._session.get.side_effect = requests.Timeout()
+        with self.assertRaises(APIError) as context:
+            timeout.search("query")
+        self.assertEqual(context.exception.code, "gdelt_timeout")
+
+        rate_limited = NewsService(provider="gdelt", session=Mock())
+        rate_limited._session.get.return_value = _response(429)
+        with self.assertRaises(APIError) as context:
+            rate_limited.search("query")
+        self.assertEqual(context.exception.code, "gdelt_rate_limited")
+
+        invalid = NewsService(provider="gdelt", session=Mock())
+        invalid._session.get.return_value = _response(
+            payload={"unexpected": "shape"}
+        )
+        with self.assertRaises(APIError) as context:
+            invalid.search("query")
+        self.assertEqual(context.exception.code, "gdelt_invalid_response")
+
+    def test_gdelt_retries_are_spaced_and_cache_is_bounded(self):
+        over_limit = NewsService(
+            provider="gdelt",
+            session=Mock(),
+            retries=100,
+        )
+        self.assertEqual(over_limit.retries, 2)
+
+        now = [100.0]
+        request_times = []
+        session = Mock()
+        responses = [
+            _response(503),
+            _response(payload={"articles": []}),
+        ]
+
+        def get(*_args, **_kwargs):
+            request_times.append(now[0])
+            return responses.pop(0)
+
+        def advance(seconds):
+            now[0] += seconds
+
+        session.get.side_effect = get
+        with (
+            patch(
+                "backend.services.news_service.monotonic",
+                side_effect=lambda: now[0],
+            ),
+            patch(
+                "backend.services.news_service.sleep",
+                side_effect=advance,
+            ),
+        ):
+            service = NewsService(
+                provider="gdelt",
+                session=session,
+                retries=1,
+                cache_ttl=1,
+                cache_max_size=500,
+            )
+            result = service.search("rate-limited retry")
+
+        self.assertEqual(len(request_times), 2)
+        self.assertGreaterEqual(request_times[1] - request_times[0], 6)
+        self.assertEqual(service.cache.ttl_seconds, 900)
+        self.assertEqual(service.cache.max_size, 128)
+        self.assertEqual(result["count"], 0)
+
+    def test_gdelt_respects_retry_after_and_bounds_cooldown(self):
+        now = [100.0]
+        session = Mock()
+        limited = _response(429)
+        limited.headers = {"Retry-After": "8"}
+        session.get.return_value = limited
+
+        with patch(
+            "backend.services.news_service.monotonic",
+            side_effect=lambda: now[0],
+        ):
+            service = NewsService(provider="gdelt", session=session)
+            with self.assertRaises(APIError) as context:
+                service.search("cooldown query")
+            self.assertEqual(context.exception.code, "gdelt_rate_limited")
+            self.assertEqual(service._gdelt_cooldown_until - now[0], 8)
+
+            with self.assertRaises(APIError) as context:
+                service.search("another query")
+            self.assertEqual(context.exception.code, "gdelt_cooldown")
+            self.assertEqual(session.get.call_count, 1)
+
+            now[0] += 8
+            session.get.return_value = _response(
+                payload={"articles": []}
+            )
+            service.search("after cooldown")
+            self.assertEqual(session.get.call_count, 2)
+
+            too_long = _response(429)
+            too_long.headers = {"Retry-After": "99999"}
+            cooldown_service = NewsService(provider="gdelt", session=Mock())
+            cooldown_service._start_gdelt_cooldown(too_long)
+            self.assertEqual(
+                cooldown_service._gdelt_cooldown_until - now[0],
+                900,
+            )
+
+    def test_concurrent_identical_gdelt_searches_share_one_request(self):
+        request_started = Event()
+        release_request = Event()
+        waiter_started = Event()
+
+        class ObservedFuture(Future):
+            def result(self, timeout=None):
+                waiter_started.set()
+                return super().result(timeout)
+
+        session = Mock()
+
+        def get(*_args, **_kwargs):
+            request_started.set()
+            if not release_request.wait(timeout=3):
+                raise TimeoutError("Test did not release the mock request.")
+            return _response(payload={"articles": []})
+
+        session.get.side_effect = get
+        with patch("backend.services.news_service.Future", ObservedFuture):
+            service = NewsService(provider="gdelt", session=session)
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                first = executor.submit(service.search, "identical query")
+                self.assertTrue(request_started.wait(timeout=1))
+                second = executor.submit(service.search, "identical query")
+                self.assertTrue(waiter_started.wait(timeout=1))
+                release_request.set()
+                first_result = first.result(timeout=3)
+                second_result = second.result(timeout=3)
+
+        self.assertEqual(session.get.call_count, 1)
+        self.assertEqual(first_result["cache_status"], "miss")
+        self.assertEqual(second_result["cache_status"], "hit")
+
+    def test_gdelt_rejects_dates_outside_supported_window(self):
+        service = NewsService(provider="gdelt", session=Mock())
+        old_date = (datetime.now(timezone.utc) - timedelta(days=120)).date()
+
+        with self.assertRaises(APIError) as context:
+            service.search("query", from_date=old_date.isoformat())
+
+        self.assertEqual(
+            context.exception.code,
+            "gdelt_date_range_not_supported",
+        )
+        service._session.get.assert_not_called()
 
     def test_invalid_key_quota_timeout_and_invalid_response(self):
         invalid = NewsService(api_key="test", session=Mock())
@@ -242,6 +485,120 @@ class NewsPhase7Tests(unittest.TestCase):
         self.assertEqual(result["actual_model"], "logistic_regression")
         self.assertEqual(result["ai_prediction"], "potentially_real")
 
+    def test_gdelt_rate_limit_does_not_interrupt_ai_or_invent_evidence(self):
+        class RateLimitedNewsService:
+            lookback_days = 30
+            provider = "gdelt"
+
+            def search(self, **_kwargs):
+                raise APIError(
+                    503,
+                    "gdelt_rate_limited",
+                    "Live news is temporarily rate-limited. Retry later.",
+                )
+
+            def status(self):
+                return {
+                    "provider": "gdelt",
+                    "configured": True,
+                    "enabled": True,
+                }
+
+        fake_ai = {
+            "prediction": "potentially_real",
+            "actual_model": "logistic_regression",
+            "confidence": 0.8,
+            "fake_news_probability": 0.2,
+            "real_news_probability": 0.8,
+            "fallback": False,
+            "fallback_reason": None,
+        }
+        with patch(
+            "backend.services.verification_service.predict_one",
+            return_value=fake_ai,
+        ):
+            result = verify_news(
+                headline="Council approves transport plan",
+                article="",
+                model="auto",
+                language="en",
+                max_results=10,
+                news_service=RateLimitedNewsService(),
+                ml_dir=Path("models"),
+                dl_dir=Path("models/distilbert"),
+            )
+
+        self.assertEqual(result["ai_prediction"], "potentially_real")
+        self.assertEqual(result["evidence_status"], "verification_unavailable")
+        self.assertEqual(result["retrieved_articles"], [])
+        self.assertEqual(
+            result["news_api_availability"]["availability_status"],
+            "temporarily_unavailable",
+        )
+        self.assertIn(
+            "live supporting news is temporarily unavailable",
+            result["verification_summary"].lower(),
+        )
+
+    def test_related_coverage_is_never_reported_as_proof(self):
+        class FakeNewsService:
+            lookback_days = 30
+            provider = "gdelt"
+
+            def search(self, **_kwargs):
+                return {
+                    "articles": [
+                        {
+                            "title": "City council approved transport plan",
+                            "description": "The council approved the plan.",
+                            "source_name": "Example News",
+                            "url": "https://example.com/council-plan",
+                        },
+                    ],
+                }
+
+            def status(self):
+                return {
+                    "provider": "gdelt",
+                    "configured": True,
+                    "enabled": True,
+                }
+
+        fake_ai = {
+            "prediction": "potentially_real",
+            "actual_model": "logistic_regression",
+            "confidence": 0.8,
+            "fake_news_probability": 0.2,
+            "real_news_probability": 0.8,
+            "fallback": False,
+            "fallback_reason": None,
+        }
+        with patch(
+            "backend.services.verification_service.predict_one",
+            return_value=fake_ai,
+        ):
+            result = verify_news(
+                headline="City council approved transport plan",
+                article="",
+                model="auto",
+                language="en",
+                max_results=10,
+                news_service=FakeNewsService(),
+                ml_dir=Path("models"),
+                dl_dir=Path("models/distilbert"),
+            )
+
+        self.assertIn(
+            "Related article coverage is context, not proof",
+            result["verification_summary"],
+        )
+        self.assertTrue(
+            any(
+                "GDELT Project: https://www.gdeltproject.org/" in limitation
+                for limitation in result["system_limitations"]
+            )
+        )
+
     def test_phase7_routes_with_missing_key(self):
         app = create_app({"TESTING": True})
         app.extensions["factora_news_service"] = NewsService(
@@ -274,13 +631,18 @@ class NewsPhase7Tests(unittest.TestCase):
         self.assertEqual(latest.status_code, 503)
 
     @unittest.skipUnless(
-        bool(dotenv_values(Path(__file__).resolve().parents[1] / ".env").get("NEWS_API_KEY")),
-        "Requires a real NEWS_API_KEY in the local .env file.",
+        os.getenv("FACTORA_ENABLE_LIVE_NEWS_TESTS", "").lower() == "true"
+        and bool(
+            dotenv_values(
+                Path(__file__).resolve().parents[1] / ".env"
+            ).get("NEWS_API_KEY")
+        ),
+        "Set FACTORA_ENABLE_LIVE_NEWS_TESTS=true to opt into the credentialed live test.",
     )
     def test_live_news_api_integration(self):
         key = dotenv_values(
             Path(__file__).resolve().parents[1] / ".env"
-        ).get("NEWS_API_KEY", "")
+        ).get("NEWS_API_KEY") or ""
         service = NewsService(api_key=key)
         result = service.search(
             "City Council transport plan",

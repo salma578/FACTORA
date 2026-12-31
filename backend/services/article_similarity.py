@@ -3,10 +3,6 @@
 import re
 from typing import Any
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
-
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9'-]*")
 ENTITY_PATTERN = re.compile(
     r"\b(?:[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,3})\b"
@@ -47,6 +43,9 @@ def calculate_similarity(
         }
 
     try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.metrics.pairwise import cosine_similarity
+
         vectorizer = TfidfVectorizer(
             stop_words="english",
             ngram_range=(1, 2),

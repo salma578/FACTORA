@@ -9,8 +9,9 @@ from backend.dl_predictor import (
     DEFAULT_DL_MODEL_DIR,
     get_model_availability,
 )
+from backend.config import lightweight_mode_enabled
 from backend.ml_predictor import DEFAULT_MODEL_DIR
-from backend.train_ml import MODEL_NAMES
+from backend.model_constants import MODEL_NAMES
 
 
 ML_MODEL_IDS = tuple(MODEL_NAMES)
@@ -36,6 +37,10 @@ def get_default_model(
     ml_dir: Path = DEFAULT_MODEL_DIR,
     dl_dir: Path = DEFAULT_DL_MODEL_DIR,
 ) -> str:
+    if lightweight_mode_enabled():
+        ml_report = _read_json(str(ml_dir / "ml_metrics.json"))
+        selected = ml_report.get("selected_model")
+        return str(selected) if selected in ML_MODEL_IDS else "linear_svm_calibrated"
     dl_report = _read_json(str(dl_dir / "dl_metrics.json"))
     preferred = dl_report.get("default_model_recommendation", {}).get("model")
     if preferred in {*ML_MODEL_IDS, DL_MODEL_ID}:
@@ -51,16 +56,36 @@ def get_model_status(
     ml_dir: Path = DEFAULT_MODEL_DIR,
     dl_dir: Path = DEFAULT_DL_MODEL_DIR,
 ) -> dict[str, Any]:
-    availability = get_model_availability(
-        dl_model_dir=dl_dir,
-        ml_model_dir=ml_dir,
-    )
     ml_report = _read_json(str(ml_dir / "ml_metrics.json"))
     selected_ml = ml_report.get("selected_model")
+    lightweight = lightweight_mode_enabled()
+    availability = (
+        {
+            "classical_ml": {
+                "available": (
+                    selected_ml in ML_MODEL_IDS
+                    and _model_file_available(selected_ml, ml_dir)
+                ),
+                "model": selected_ml,
+                "reason": None,
+            },
+            "distilbert": {
+                "available": False,
+                "reason": "Disabled by lightweight deployment mode.",
+            },
+        }
+        if lightweight
+        else get_model_availability(
+            dl_model_dir=dl_dir,
+            ml_model_dir=ml_dir,
+        )
+    )
     default_model = get_default_model(ml_dir, dl_dir)
     models = []
     for model_id in ML_MODEL_IDS:
-        available = _model_file_available(model_id, ml_dir)
+        available = _model_file_available(model_id, ml_dir) and (
+            not lightweight or model_id == default_model
+        )
         models.append(
             {
                 "id": model_id,
@@ -107,6 +132,9 @@ def get_model_comparison(
     ml_report = _read_json(str(ml_dir / "ml_metrics.json"))
     dl_report = _read_json(str(dl_dir / "dl_metrics.json"))
     status = get_model_status(ml_dir, dl_dir)
+    available_models = {
+        item["id"]: item["available"] for item in status["models"]
+    }
     model_entries = []
     for model_id in ML_MODEL_IDS:
         validation = ml_report.get("validation_metrics", {}).get(model_id)
@@ -120,7 +148,7 @@ def get_model_comparison(
                 "id": model_id,
                 "display_name": MODEL_NAMES[model_id],
                 "type": "ML",
-                "available": _model_file_available(model_id, ml_dir),
+                "available": available_models[model_id],
                 "metrics": {
                     "validation": validation,
                     "held_out_test": test_metrics,
@@ -144,11 +172,7 @@ def get_model_comparison(
             "display_name": "DistilBERT",
             "type": "DL",
             "available": bool(
-                next(
-                    item["available"]
-                    for item in status["models"]
-                    if item["id"] == DL_MODEL_ID
-                )
+                available_models[DL_MODEL_ID]
             ),
             "metrics": {
                 "validation": dl_validation,
@@ -174,7 +198,9 @@ def get_model_comparison(
         "models": model_entries,
         "default_model": status["default_model"],
         "default_model_recommendation": (
-            dl_report.get("default_model_recommendation")
+            {"model": status["default_model"]}
+            if lightweight_mode_enabled()
+            else dl_report.get("default_model_recommendation")
             or {"model": status["default_model"]}
         ),
         "comparison_split": (

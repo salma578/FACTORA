@@ -7,9 +7,10 @@ from typing import Any
 from uuid import uuid4
 
 from backend.dl_predictor import DEFAULT_DL_MODEL_DIR
+from backend.model_constants import MODEL_NAMES
 from backend.errors import APIError
 from backend.ml_predictor import DEFAULT_MODEL_DIR, load_pipeline
-from backend.preprocessing import combine_article_text
+from backend.text_normalization import combine_article_text
 from backend.services.dl_explainer import explain_distilbert
 from backend.services.explanation_summary import build_explanation_summary
 from backend.services.keyword_highlighter import (
@@ -23,9 +24,6 @@ from backend.services.ml_explainer import (
 )
 from backend.services.model_service import get_model_status
 from backend.services.prediction_service import predict_one
-from backend.train_ml import MODEL_NAMES
-
-
 ML_MODELS = set(MODEL_NAMES)
 DL_MODEL = "distilbert"
 

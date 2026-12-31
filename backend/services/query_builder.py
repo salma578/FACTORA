@@ -3,9 +3,6 @@
 import re
 from typing import Iterable
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-
-
 STOP_WORDS = {
     "said",
     "says",
@@ -46,6 +43,8 @@ def extract_keywords(headline: str, article: str, limit: int = 12) -> list[str]:
     if not text:
         return []
     try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
         vectorizer = TfidfVectorizer(
             stop_words="english",
             ngram_range=(1, 2),

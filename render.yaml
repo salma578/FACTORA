@@ -1,11 +1,13 @@
 services:
   - type: web
-    name: factora-api
+    name: factora-backend
     runtime: python
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: waitress-serve --listen=0.0.0.0:$PORT backend.app:app
-    healthCheckPath: /api/health
+    buildCommand: pip install -r backend/requirements.txt && if [ "$ENABLE_DISTILBERT" = "true" ]; then pip install -r backend/requirements-dl.txt; fi && python -m backend.download_models
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 backend.app:app
+    healthCheckPath: /healthz
     envVars:
+      - key: ENVIRONMENT
+        value: production
       - key: AUTH_SECRET
         generateValue: true
       - key: AUTH_COOKIE_SECURE
@@ -22,3 +24,29 @@ services:
         value: factora_db
       - key: MONGODB_URI
         sync: false
+      - key: NEWS_PROVIDER
+        value: gdelt
+      - key: NEWS_ENABLED
+        value: "true"
+      - key: NEWS_API_TIMEOUT
+        value: "15"
+      - key: NEWS_API_MAX_RESULTS
+        value: "20"
+      - key: NEWS_API_CACHE_TTL
+        value: "900"
+      - key: NEWS_API_CACHE_MAX_SIZE
+        value: "128"
+      - key: NEWS_API_RETRIES
+        value: "2"
+      - key: MODEL_ARTIFACT_REQUIRED
+        value: "true"
+      - key: MODEL_ARTIFACT_URL
+        value: https://huggingface.co/ditector/FACTORA-models/resolve/04707761d3fb5b9a10eb613d47578e023da531f2/factora-classical-ml.zip
+      - key: MODEL_ARTIFACT_SHA256
+        value: 8d279a08464a41f6d55afd453ab78793ebc98d3f334cbf9367a71046add0c52d
+      - key: MODEL_ARTIFACT_BEARER_TOKEN
+        sync: false
+      - key: ENABLE_DISTILBERT
+        value: "false"
+      - key: LIGHTWEIGHT_MODE
+        value: "true"

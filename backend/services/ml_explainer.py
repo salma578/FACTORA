@@ -3,8 +3,6 @@
 from typing import Any
 
 import numpy as np
-from sklearn.linear_model import Ridge
-from sklearn.metrics import r2_score
 
 from backend.errors import APIError
 
@@ -25,19 +23,20 @@ def _feature_rows(
     target_class: int,
     top_features: int,
 ) -> list[dict[str, Any]]:
-    feature_names = vectorizer.get_feature_names_out()
     row = matrix.tocsr()[0]
-    active = row.indices
-    values = row.data
-    value_lookup = dict(zip(active.tolist(), values.tolist()))
     rows = []
-    for index, contribution in zip(active, contributions[active]):
+    for index, value, contribution in zip(
+        row.indices,
+        row.data,
+        contributions,
+        strict=True,
+    ):
         if abs(float(contribution)) < 1e-12:
             continue
         rows.append(
             {
-                "feature": str(feature_names[index]),
-                "feature_value": float(value_lookup[index]),
+                "index": int(index),
+                "feature_value": float(value),
                 "contribution": float(contribution),
                 "direction": (
                     "toward_target"
@@ -48,11 +47,23 @@ def _feature_rows(
                 "opposite_class": CLASS_NAMES[1 - target_class],
             }
         )
-    return sorted(
+    rows = sorted(
         rows,
         key=lambda item: abs(item["contribution"]),
         reverse=True,
-    )[:top_features]
+    )
+    rows = rows[:top_features]
+    unresolved = {item["index"] for item in rows}
+    feature_names = {}
+    for feature, index in vectorizer.vocabulary_.items():
+        if index in unresolved:
+            feature_names[index] = str(feature)
+            unresolved.remove(index)
+            if not unresolved:
+                break
+    for item in rows:
+        item["feature"] = feature_names.pop(item.pop("index"))
+    return rows
 
 
 def explain_direct(
@@ -82,7 +93,8 @@ def explain_direct(
         else:
             signed_coefficient = coefficients[target_index]
             signed_intercept = float(np.asarray(estimator.intercept_)[target_index])
-        contributions = matrix.toarray()[0] * signed_coefficient
+        row = matrix.tocsr()[0]
+        contributions = row.data * signed_coefficient[row.indices]
         baseline = signed_intercept
         score = baseline + float(contributions.sum())
         method = "linear_coefficient_contribution"
@@ -100,7 +112,8 @@ def explain_direct(
             feature_log_prob[target_index]
             - feature_log_prob[opposite_index]
         )
-        contributions = matrix.toarray()[0] * signed_coefficient
+        row = matrix.tocsr()[0]
+        contributions = row.data * signed_coefficient[row.indices]
         baseline = float(
             class_log_prior[target_index] - class_log_prior[opposite_index]
         )
@@ -178,7 +191,8 @@ def explain_calibrated_svm(
     if target_class == 0:
         coefficient_mean = -coefficient_mean
         intercept_mean = -intercept_mean
-    contributions = matrix.toarray()[0] * coefficient_mean
+    row = matrix.tocsr()[0]
+    contributions = row.data * coefficient_mean[row.indices]
     baseline = intercept_mean
     score = baseline + float(contributions.sum())
     features = _feature_rows(
@@ -218,6 +232,9 @@ def explain_lime(
     samples: int = 100,
     seed: int = 42,
 ) -> dict[str, Any]:
+    from sklearn.linear_model import Ridge
+    from sklearn.metrics import r2_score
+
     words = text.split()
     if not words:
         raise APIError(400, "empty_text", "No text is available for explanation.")

@@ -3,13 +3,16 @@
 import json
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import joblib
 import numpy as np
 
-from backend.preprocessing import combine_article_text
-from backend.train_ml import CLASS_NAMES, MODEL_NAMES
+from backend.config import lightweight_mode_enabled
+from backend.errors import APIError
+from backend.model_constants import CLASS_NAMES, MODEL_NAMES
+from backend.text_normalization import combine_article_text
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -18,18 +21,37 @@ DEFAULT_MODEL_DIR = PROJECT_ROOT / "models"
 
 @lru_cache(maxsize=8)
 def _load_pipeline(model_dir_string: str, model_name: str):
+    return _load_pipeline_from_disk(model_dir_string, model_name)
+
+
+@lru_cache(maxsize=1)
+def _load_lightweight_pipeline(model_dir_string: str, model_name: str):
+    return _load_pipeline_from_disk(model_dir_string, model_name)
+
+
+def _load_pipeline_from_disk(model_dir_string: str, model_name: str):
     model_path = Path(model_dir_string) / f"{model_name}.joblib"
     if not model_path.is_file():
         raise FileNotFoundError(f"Saved model pipeline not found: {model_path}")
     return joblib.load(model_path)
 
 
+_PIPELINE_LOAD_LOCK = Lock()
+
+
 def load_pipeline(
     model_name: str,
     model_dir: str | Path = DEFAULT_MODEL_DIR,
 ):
-    """Load a saved ML pipeline from the local cache."""
-    return _load_pipeline(str(Path(model_dir).resolve()), model_name)
+    """Load a saved pipeline with a serialized cold-load path."""
+    model_dir_string = str(Path(model_dir).resolve())
+    with _PIPELINE_LOAD_LOCK:
+        loader = (
+            _load_lightweight_pipeline
+            if lightweight_mode_enabled()
+            else _load_pipeline
+        )
+        return loader(model_dir_string, model_name)
 
 
 def predict_news(
@@ -56,8 +78,14 @@ def predict_news(
     if key not in MODEL_NAMES:
         choices = ", ".join(sorted(MODEL_NAMES))
         raise ValueError(f"Unknown model {key!r}. Choose one of: {choices}.")
+    if lightweight_mode_enabled() and key != selected_key:
+        raise APIError(
+            503,
+            "model_unavailable",
+            f"Lightweight mode enables only the validation-selected model ({selected_key}).",
+        )
 
-    pipeline = _load_pipeline(str(root.resolve()), key)
+    pipeline = load_pipeline(key, root)
     combined_text = combine_article_text(headline, article)
     if not combined_text.strip():
         raise ValueError("The submitted text contains no usable content after cleaning.")

@@ -8,9 +8,10 @@ from typing import Any
 
 import numpy as np
 
+from backend.config import lightweight_mode_enabled
 from backend.ml_predictor import predict_news as predict_news_ml
-from backend.preprocessing import combine_article_text
-from backend.train_dl import CLASS_NAMES
+from backend.model_constants import CLASS_NAMES
+from backend.text_normalization import combine_article_text
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,19 @@ def get_model_availability(
     dl_path = Path(dl_model_dir).resolve()
     ml_path = Path(ml_model_dir).resolve()
     ml_model, ml_error = _classical_recommendation(ml_path)
+    if lightweight_mode_enabled():
+        return {
+            "classical_ml": {
+                "available": ml_model is not None,
+                "model": ml_model,
+                "reason": ml_error,
+            },
+            "distilbert": {
+                "available": False,
+                "reason": "Disabled by lightweight deployment mode.",
+            },
+            "recommended_default_model": ml_model,
+        }
     availability: dict[str, Any] = {
         "classical_ml": {
             "available": ml_model is not None,
@@ -116,6 +130,7 @@ def _load_distilbert(model_dir_string: str):
     model = AutoModelForSequenceClassification.from_pretrained(
         model_dir,
         local_files_only=True,
+        use_safetensors=True,
     )
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
@@ -139,6 +154,10 @@ def predict_news_dl(
     """Classify text with the locally saved DistilBERT model."""
     started = perf_counter()
     headline, article = _validate_text_inputs(headline, article)
+    if lightweight_mode_enabled():
+        raise FileNotFoundError(
+            "DistilBERT is disabled by lightweight deployment mode."
+        )
 
     root = Path(model_dir).resolve()
     if not _ready_distilbert_path(root):
@@ -227,6 +246,20 @@ def predict_news_with_fallback(
 
     dl_path = Path(dl_model_dir).resolve()
     ml_path = Path(ml_model_dir).resolve()
+    if lightweight_mode_enabled():
+        result = predict_news_ml(
+            headline=headline,
+            article=article,
+            model_dir=ml_path,
+        )
+        result["probability_fake"] = result["probabilities"]["potentially_fake"]
+        result["probability_real"] = result["probabilities"]["potentially_real"]
+        result["processing_time_ms"] = (perf_counter() - started) * 1000
+        result["fallback"] = True
+        result["fallback_reason"] = (
+            "DistilBERT is disabled by lightweight deployment mode."
+        )
+        return result
     try:
         if not _ready_distilbert_path(dl_path):
             raise FileNotFoundError(

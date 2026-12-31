@@ -14,42 +14,59 @@ from backend.services.prediction_service import predict_one
 from backend.services.query_builder import build_search_queries
 
 
-def _summary(status: str, ai_prediction: str, source_count: int) -> str:
+def _summary(
+    status: str,
+    ai_prediction: str,
+    source_count: int,
+    temporarily_unavailable: bool = False,
+) -> str:
     if status == "retrieval_disabled":
-        return (
+        summary = (
             "The AI classification was completed, but related-news retrieval "
             "was disabled for this request."
         )
-    if status == "verification_unavailable":
-        return (
-            "The AI classification was completed, but external news evidence "
-            "could not be retrieved. Real-time verification is unavailable."
-        )
-    if status == "potentially_supported":
-        return (
+    elif status == "verification_unavailable":
+        if temporarily_unavailable:
+            summary = (
+                "The AI classification is available, but live supporting news "
+                "is temporarily unavailable. No news articles were returned; "
+                "please try again later."
+            )
+        else:
+            summary = (
+                "The AI classification was completed, but external news evidence "
+                "could not be retrieved. Real-time verification is unavailable."
+            )
+    elif status == "potentially_supported":
+        summary = (
             "The submitted claim has potentially supporting coverage from "
             f"{source_count} distinct source(s). The AI classification and "
             "retrieved evidence should be considered together; further "
             "independent verification may still be necessary."
         )
-    if status == "potentially_contradicted":
-        return (
+    elif status == "potentially_contradicted":
+        summary = (
             "Retrieved sources contain potentially conflicting information "
             "about the submitted claim. Further verification is recommended."
         )
-    if status == "conflicting_evidence":
-        return (
+    elif status == "conflicting_evidence":
+        summary = (
             "Retrieved sources contain both potentially supporting and "
             "potentially conflicting coverage. Further verification is recommended."
         )
-    if status == "related_coverage_only":
-        return (
+    elif status == "related_coverage_only":
+        summary = (
             "Retrieved sources discuss related coverage, but the available "
             "text does not provide enough basis for a supporting or conflicting assessment."
         )
+    else:
+        summary = (
+            "The system could not find enough relevant news coverage to assess "
+            "the claim. This does not establish that the news is false."
+        )
     return (
-        "The system could not find enough relevant news coverage to assess "
-        "the claim. This does not establish that the news is false."
+        f"{summary} Related article coverage is context, not proof that the "
+        "claim is true or false."
     )
 
 
@@ -87,6 +104,7 @@ def verify_news(
         ml_dir,
         dl_dir,
     )
+    news_provider = getattr(news_service, "provider", "newsapi")
     claim = " ".join((headline, article)).strip()
     queries = build_search_queries(headline, article, max_queries=3)
     if not queries:
@@ -98,6 +116,18 @@ def verify_news(
     retrieved_articles = []
     search_error: APIError | None = None
     used_queries = []
+    temporary_news_error_codes = {
+        "gdelt_cooldown",
+        "gdelt_connection_error",
+        "gdelt_rate_limited",
+        "gdelt_service_unavailable",
+        "gdelt_timeout",
+        "gdelt_upstream_error",
+        "news_api_connection_error",
+        "news_api_rate_limited",
+        "news_api_service_unavailable",
+        "news_api_timeout",
+    }
     for query in queries[:2] if retrieve_news else []:
         used_queries.append(query)
         try:
@@ -147,6 +177,9 @@ def verify_news(
             "code": search_error.code,
             "message": search_error.message,
         }
+        if search_error.code in temporary_news_error_codes:
+            news_api_status["availability_status"] = "temporarily_unavailable"
+            news_api_status["service_available"] = False
     else:
         unique = {}
         for item in retrieved_articles:
@@ -185,11 +218,30 @@ def verify_news(
         evidence_status,
         ai_result["prediction"],
         len(distinct_sources),
+        temporarily_unavailable=bool(
+            search_error and search_error.code in temporary_news_error_codes
+        ),
     )
     if disagreement:
         summary += (
             " The AI classification and the retrieved evidence appear to "
             "disagree; these outputs are separate and should not be averaged."
+        )
+    system_limitations = [
+        "Article relevance and evidence categories are heuristic.",
+        "Related news coverage is context, not proof that a claim is true.",
+        "AI confidence is not factual certainty.",
+        "Evidence does not prove factual accuracy.",
+        (
+            "GDELT returns article metadata and publisher links, not full "
+            "article text."
+            if news_provider == "gdelt"
+            else "NewsAPI may provide descriptions or truncated excerpts only."
+        ),
+    ]
+    if news_provider == "gdelt":
+        system_limitations.append(
+            "News metadata provided by GDELT Project: https://www.gdeltproject.org/"
         )
 
     return {
@@ -216,12 +268,7 @@ def verify_news(
         "retrieved_articles": assessed,
         "processing_duration_ms": (perf_counter() - started) * 1000,
         "verification_timestamp": datetime.now(timezone.utc).isoformat(),
-        "system_limitations": [
-            "Article relevance and evidence categories are heuristic.",
-            "News API may provide descriptions or truncated excerpts only.",
-            "AI confidence is not factual certainty.",
-            "Evidence does not prove factual accuracy.",
-        ],
+        "system_limitations": system_limitations,
         "news_api_availability": news_api_status,
         "ai_evidence_disagreement": disagreement,
         "fallback": ai_result["fallback"],

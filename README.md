@@ -99,7 +99,7 @@ from the `notebooks\02_preprocessing.ipynb` notebook in VS Code/Jupyter (open
 it and select **Run All**). Run the focused tests with:
 
 ```powershell
-python -m unittest discover -s tests -p "test_*.py"
+python -m pytest tests
 ```
 
 ## Phase 4: Classical ML training and evaluation
@@ -133,7 +133,7 @@ confidence, model name, input type, and limitations. Headline-only results
 explicitly warn that article context was not analyzed; model outputs are not
 fact-checks. The same workflow is available in
 `notebooks\03_ml_training.ipynb`. Run the test suite with
-`python -m unittest discover -s tests -p "test_*.py"`.
+`python -m pytest tests`.
 
 ## Phase 5: DistilBERT deep learning
 
@@ -184,8 +184,10 @@ Phase 6 is complete.
 
 ## Phase 7: News API and real-time verification
 
-Phase 7 is complete. The local `.env` contains a real News API key, and live
-retrieval has been verified.
+Phase 7 supports configurable NewsAPI retrieval for local development and
+GDELT DOC retrieval for public deployments. NewsAPI Developer credentials must
+not be used in production. GDELT requires no API key and is configured by
+`NEWS_PROVIDER=gdelt`.
 
 The backend provides:
 
@@ -195,12 +197,13 @@ The backend provides:
 - `GET /api/news/latest`
 
 The verification workflow combines an existing AI prediction with heuristic
-article relevance and evidence assessment. It does not claim factual truth.
-News API configuration instructions are in
+article relevance and evidence assessment. Related coverage is not proof of
+factual accuracy. Provider configuration, GDELT limits and attribution, and
+the opt-in live NewsAPI test are documented in
 [documentation/NEWS_API_SETUP.md](documentation/NEWS_API_SETUP.md).
 
-The full test suite has 37 tests and passes. The live integration test retrieved
-external articles, and live search/latest/verification endpoints were exercised.
+Live access to external news providers depends on the current provider's
+availability; mocked tests do not establish live connectivity.
 
 ## Phase 6: Flask backend and REST API
 
@@ -228,7 +231,7 @@ the validation-based recommendation. Manual model identifiers are:
 Run the complete test suite:
 
 ```powershell
-python -m unittest discover -s tests -p "test_*.py" -v
+python -m pytest tests -v
 ```
 
 The API test suite verifies actual local ML and DistilBERT inference, model
@@ -431,6 +434,45 @@ production HTTPS/Atlas configuration remain unverified. See
 [documentation/ADMIN_GUIDE.md](documentation/ADMIN_GUIDE.md), and
 [documentation/PHASE_16_TEST_REPORT.md](documentation/PHASE_16_TEST_REPORT.md).
 
+## Phase 18: Production deployment preparation
+
+Production configuration uses Gunicorn on Render and a Vercel server-side API
+proxy configured with `BACKEND_API_URL`. Render requires a production
+`AUTH_SECRET`, secure cookie settings, exact HTTPS frontend/CORS origins,
+MongoDB Atlas credentials, and a private SHA-256-verified model artifact ZIP.
+The pinned classical artifact URL and checksum are in `render.yaml`; set the
+private `MODEL_ARTIFACT_BEARER_TOKEN` as a Render secret before building.
+Render sets `LIGHTWEIGHT_MODE=true`: it loads only the validation-selected
+Calibrated Linear SVM, rejects requests for other model IDs, and keeps
+DistilBERT disabled. Local full-model behavior remains the default
+(`LIGHTWEIGHT_MODE=false`). Gunicorn uses one worker and two threads.
+Configure Vercel's root directory as `frontend` and never expose secrets
+through `VITE_*` variables.
+
+See [documentation/DEPLOYMENT_GUIDE.md](documentation/DEPLOYMENT_GUIDE.md) for
+environment variables, artifact preparation, Render/Atlas/Vercel setup,
+security checks, resource requirements, and hosted acceptance tests. No
+hosting service has been configured or deployed by this preparation work.
+
+The Phase 19 model packages are built locally at
+`models/deployment_packages/factora-classical-ml.zip` (70,712,073 bytes) and
+`models/deployment_packages/factora-full-models.zip` (318,027,213 bytes).
+Both archives were checked, extracted through the production artifact loader,
+and used for local prediction tests. SHA-256 values, private hosting/upload
+instructions, Render variables, and resource tradeoffs are documented in
+[documentation/DEPLOYMENT_GUIDE.md](documentation/DEPLOYMENT_GUIDE.md). The
+classical archive is reported uploaded to the private Hugging Face repository
+`ditector/FACTORA-models` at a pinned commit; its URL and SHA-256 are configured
+in `render.yaml`. The private download still requires the Render
+`MODEL_ARTIFACT_BEARER_TOKEN` secret. No deployment has been performed.
+After lightweight optimization, Windows Python 3.11.9 measurements were
+58.5 MiB at app startup and 367.8 MiB peak for a cold selected-model
+prediction; two simultaneous predictions peaked at 367.9 MiB. This is below
+400 MiB locally; two simultaneous explanations peaked at 376.2 MiB. These are
+not Linux/Gunicorn benchmarks. Render Free's
+512 MB compatibility remains **unverified** until measured on the actual
+Linux service. See the deployment guide for methodology and limitations.
+
 Create `.env` only if it does not already exist so existing credentials are
 preserved:
 
@@ -461,7 +503,7 @@ Create the first administrator interactively (password input is not echoed):
 Validation commands:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
+.\.venv\Scripts\python.exe -m pytest tests
 Set-Location frontend
 npm test
 npm run lint

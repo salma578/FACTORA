@@ -60,6 +60,39 @@ class PdfReportTests(unittest.TestCase):
         self.assertTrue(response.data.startswith(b"%PDF-"))
         self.assertGreater(len(response.data), 1000)
 
+    def test_gdelt_pdf_includes_clickable_project_attribution(self):
+        result = {
+            "verification_id": "gdelt-attribution-test",
+            "headline": "Council approves public transport plan",
+            "ai_prediction": "potentially_real",
+            "ai_confidence": 0.8,
+            "fake_news_probability": 0.2,
+            "real_news_probability": 0.8,
+            "actual_model": "linear_svm_calibrated",
+            "evidence_status": "related_coverage_only",
+            "retrieved_articles": [],
+            "news_api_availability": {
+                "provider": "gdelt",
+                "provider_attribution": {
+                    "name": "GDELT Project",
+                    "url": "https://www.gdeltproject.org/",
+                },
+            },
+        }
+        report_service = self.app.extensions["factora_report_service"]
+        snapshot_id = report_service.create_snapshot(result)
+
+        response = self.client.post(
+            "/api/reports/generate",
+            json={
+                "snapshot_id": snapshot_id,
+                "report_type": "verification",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"https://www.gdeltproject.org/", response.data)
+
     def test_expired_or_unknown_snapshot_returns_410(self):
         response = self.client.post(
             "/api/reports/generate",

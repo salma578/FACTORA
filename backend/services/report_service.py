@@ -9,7 +9,6 @@ from uuid import uuid4
 from pymongo.errors import PyMongoError
 
 from backend.services.model_service import get_model_comparison
-from backend.services.pdf_generator import PdfGenerator
 from backend.utils.report_helpers import make_filename, make_report_id
 
 
@@ -27,7 +26,17 @@ class ReportService:
         self.store_article_content = store_article_content
         self._snapshots: dict[str, tuple[datetime, dict[str, Any]]] = {}
         self._lock = Lock()
-        self.pdf_generator = PdfGenerator()
+        self._pdf_generator = None
+        self._pdf_generator_lock = Lock()
+
+    def _get_pdf_generator(self):
+        if self._pdf_generator is None:
+            with self._pdf_generator_lock:
+                if self._pdf_generator is None:
+                    from backend.services.pdf_generator import PdfGenerator
+
+                    self._pdf_generator = PdfGenerator()
+        return self._pdf_generator
 
     def status(self) -> dict[str, Any]:
         try:
@@ -145,7 +154,11 @@ class ReportService:
         report_id = make_report_id()
         data = deepcopy(data)
         data["_model_performance"] = get_model_comparison()
-        pdf = self.pdf_generator.generate_verification(data, report_id, options)
+        pdf = self._get_pdf_generator().generate_verification(
+            data,
+            report_id,
+            options,
+        )
         filename = make_filename(report_type, report_id)
         return pdf, filename, report_id
 
@@ -155,6 +168,11 @@ class ReportService:
         live = self.analytics_service.live(filters)
         performance = self.analytics_service.model_performance()
         report_id = make_report_id()
-        pdf = self.pdf_generator.generate_analytics(live, performance, filters, report_id)
+        pdf = self._get_pdf_generator().generate_analytics(
+            live,
+            performance,
+            filters,
+            report_id,
+        )
         filename = make_filename("analytics", report_id)
         return pdf, filename, report_id

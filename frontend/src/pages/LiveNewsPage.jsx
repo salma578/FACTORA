@@ -10,6 +10,7 @@ function LiveNewsPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [retrievedAt, setRetrievedAt] = useState('')
+  const [providerAttribution, setProviderAttribution] = useState(null)
   const [query, setQuery] = useState('')
 
   async function loadLatest() {
@@ -23,6 +24,7 @@ function LiveNewsPage() {
       })
       setArticles(response.articles || [])
       setRetrievedAt(response.retrieval_timestamp || '')
+      setProviderAttribution(response.provider_attribution || null)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -47,6 +49,7 @@ function LiveNewsPage() {
       })
       setArticles(response.articles || [])
       setRetrievedAt(response.retrieval_timestamp || '')
+      setProviderAttribution(response.provider_attribution || null)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -65,6 +68,7 @@ function LiveNewsPage() {
         if (active) {
           setArticles(response.articles || [])
           setRetrievedAt(response.retrieval_timestamp || '')
+          setProviderAttribution(response.provider_attribution || null)
           setLoading(false)
         }
       })
@@ -82,9 +86,9 @@ function LiveNewsPage() {
   return (
     <div className="live-news-page">
       <header className="page-heading">
-        <span className="eyebrow">Available News API coverage</span>
+        <span className="eyebrow">Available news coverage</span>
         <h1>Live News</h1>
-        <p>Browse recent available headlines. Retrieval may reflect plan delays.</p>
+        <p>Browse recent article metadata. Coverage and article details vary by provider.</p>
       </header>
       <div className="news-controls">
         <form onSubmit={search}>
@@ -122,6 +126,25 @@ function LiveNewsPage() {
         </button>
       </div>
       {retrievedAt && <small>Retrieved: {retrievedAt}</small>}
+      {providerAttribution && (
+        <>
+          <p className="news-attribution">
+            News metadata provided by{' '}
+            <a
+              href={providerAttribution.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {providerAttribution.name}
+            </a>
+            .
+          </p>
+          <small>
+            GDELT topics are keyword searches, and displayed dates are GDELT
+            seendate metadata.
+          </small>
+        </>
+      )}
       {error && <p className="error-banner">{error}</p>}
       {loading && <p>Loading available headlines...</p>}
       {!loading && !articles.length && <p>No live headlines were returned.</p>}
@@ -133,7 +156,10 @@ function LiveNewsPage() {
             )}
             <h2>{item.title}</h2>
             <p>{item.description || 'No description available.'}</p>
-            <small>{item.source_name} · {item.published_at}</small>
+            <small>
+              {item.source_name} · {item.published_at}
+              {item.date_source ? ` · ${item.date_source}` : ''}
+            </small>
             <div className="card-actions">
               {item.url && (
                 <a href={item.url} target="_blank" rel="noopener noreferrer">

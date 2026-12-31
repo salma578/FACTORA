@@ -66,7 +66,8 @@ function AdminDashboardPage() {
             <h3>System status</h3>
             <p>Backend: {overview.system_status.backend}</p>
             <p>Database: {overview.system_status.database}</p>
-            <p>News API: {overview.system_status.news_api}</p>
+            <p>News provider: {overview.system_status.news_provider}</p>
+            <p>News retrieval: {overview.system_status.news_api}</p>
             <p>Available models: {overview.system_status.models.join(', ') || 'None'}</p>
           </section>
         </>

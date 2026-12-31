@@ -4,7 +4,6 @@ from typing import Any
 from time import perf_counter
 
 import numpy as np
-import torch
 
 from backend.dl_predictor import _load_distilbert
 from backend.errors import APIError

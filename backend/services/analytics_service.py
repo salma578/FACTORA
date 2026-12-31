@@ -45,7 +45,11 @@ class AnalyticsService:
                 item["available"] for item in status["models"] if item["id"] == "distilbert"
             ) else "unavailable",
             "news_api": news_status.get("availability_status", "not_checked"),
-            "explainable_ai": "available" if "logistic_regression" in status["available_model_ids"] else "degraded",
+            "news_provider": news_status.get("provider", "unknown"),
+            "explainable_ai": "available" if any(
+                item["available"] and item["type"] == "ML"
+                for item in status["models"]
+            ) else "degraded",
             "checked_at": datetime.now(timezone.utc).isoformat(),
         }
 

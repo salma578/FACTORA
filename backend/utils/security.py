@@ -29,7 +29,7 @@ class InMemoryRateLimiter:
         self._lock = Lock()
 
     def check(self) -> None:
-        if request.endpoint and request.endpoint.endswith("health"):
+        if request.endpoint and request.endpoint.endswith(("health", "liveness")):
             return
         key = (request.remote_addr or "local", request.path)
         now = monotonic()
@@ -76,12 +76,14 @@ def register_security_middleware(app, limiter=None) -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        connect_sources = " ".join(
+            ["'self'", *app.config.get("CORS_ORIGINS", [])]
+        )
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data: blob:; "
             "style-src 'self' 'unsafe-inline'; script-src 'self'; "
-            "frame-src 'self' blob:; connect-src 'self' http://127.0.0.1:5000 "
-            "http://localhost:5000",
+            f"frame-src 'self' blob:; connect-src {connect_sources}",
         )
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         app.logger.info(

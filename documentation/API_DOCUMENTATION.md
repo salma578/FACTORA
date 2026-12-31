@@ -161,8 +161,10 @@ Internal stack traces and private file paths are not returned to API users.
 
 ### GET /api/news/status
 
-Returns News API configuration and availability without making an external
-request. The API key is never returned.
+Returns the selected news provider and its configuration/availability without
+making an external request. Credentials are never returned. GDELT responses
+include provider attribution and a link to the GDELT Project.
+The status represents configuration, not a live connectivity check.
 
 ### POST /api/news/search
 
@@ -178,8 +180,11 @@ Request:
 
 Optional `from`, `to`, and `sort_by` fields support date range and sorting.
 
-Response fields include `query`, `count`, `articles`, `retrieved_at`,
-`cache_status`, `processing_time_ms`, and limitations.
+Response fields include `provider`, optional `provider_attribution`, `query`,
+`count`, `articles`, `retrieved_at`, `cache_status`, `processing_time_ms`, and
+limitations. GDELT supplies article metadata and original publisher links, not
+full article text; the returned `published_at` value is the GDELT `seendate`
+timestamp.
 
 ### POST /api/verify
 
@@ -202,7 +207,7 @@ The response separates:
 - Relevant article count and distinct source count.
 - Supporting/conflicting/related counts.
 - Ranked article relevance and evidence classification.
-- News API availability and limitations.
+- News provider availability and limitations.
 
 Evidence statuses are:
 
@@ -222,8 +227,12 @@ Optional query parameters:
 - `country`: two-letter country code.
 - `max_results`: 1 to the configured maximum.
 
-The top-headlines endpoint does not support language filtering; the News API
-`language` parameter is used only by `/api/news/search` and `/api/verify`.
+With `NEWS_PROVIDER=newsapi`, `category` and `country` use NewsAPI
+top-headlines semantics. With `NEWS_PROVIDER=gdelt`, non-general categories are
+keyword searches rather than editorial categories, and the country is mapped
+to a GDELT source-country code. The GDELT provider supports language filtering
+on `/api/news/search` and `/api/verify`; its searchable date window is limited
+to the last three months and related coverage is not proof of factual accuracy.
 
 ## Phase 8 Explainable AI endpoints
 

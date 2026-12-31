@@ -31,6 +31,7 @@ from backend.routes.auth_routes import auth_api
 
 def create_app(config_override: dict | None = None) -> Flask:
     config = BackendConfig.from_env()
+    config.validate_production_settings()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
@@ -58,8 +59,10 @@ def create_app(config_override: dict | None = None) -> Flask:
         XAI_DL_OCCLUSION_BATCH_SIZE=config.xai_dl_occlusion_batch_size,
         XAI_TIMEOUT_SECONDS=config.xai_timeout_seconds,
         ENABLE_DATABASE=config.enable_database,
+        LIGHTWEIGHT_MODE=config.lightweight_mode,
         STORE_ARTICLE_CONTENT=config.store_article_content,
         FRONTEND_ORIGIN=config.frontend_origin,
+        CORS_ORIGINS=config.cors_origins,
         SMTP_HOST=config.smtp_host,
         SMTP_PORT=config.smtp_port,
         SMTP_USER=config.smtp_user,
@@ -74,7 +77,7 @@ def create_app(config_override: dict | None = None) -> Flask:
         supports_credentials=True,
         resources={
             r"/api/*": {
-                "origins": list(config.cors_origins),
+                "origins": list(app.config["CORS_ORIGINS"]),
             }
         },
     )
@@ -97,6 +100,7 @@ def create_app(config_override: dict | None = None) -> Flask:
         enabled=config.news_api_enabled,
         retries=config.news_api_retries,
         cache_max_size=config.news_api_cache_max_size,
+        provider=config.news_provider,
     )
     database_manager = DatabaseManager(
         uri=config.mongodb_uri,

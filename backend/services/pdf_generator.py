@@ -278,6 +278,17 @@ class PdfGenerator:
 
         if options["include_news_evidence"]:
             story.append(_heading("Real-Time News Evidence", styles["FactoraSection"]))
+            provider_status = data.get("news_api_availability") or news.get(
+                "api_status"
+            ) or {}
+            if (
+                isinstance(provider_status, dict)
+                and provider_status.get("provider") == "gdelt"
+            ):
+                story.append(Paragraph(
+                    'News metadata provided by <link href="https://www.gdeltproject.org/" color="#4F46E5">GDELT Project</link>.',
+                    styles["BodyText"],
+                ))
             articles = news.get("related_articles") or data.get("retrieved_articles") or []
             if not articles:
                 story.append(Paragraph(

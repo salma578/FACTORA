@@ -14,9 +14,12 @@ class FactoraApiTests(unittest.TestCase):
 
     def test_root_and_health(self):
         root = self.client.get("/")
+        liveness = self.client.get("/healthz")
         health = self.client.get("/api/health")
         self.assertEqual(root.status_code, 200)
         self.assertEqual(root.json["application"], "FACTORA")
+        self.assertEqual(liveness.status_code, 200)
+        self.assertEqual(liveness.json["status"], "ok")
         self.assertEqual(health.status_code, 200)
         self.assertEqual(health.json["status"], "ok")
         self.assertIn("distilbert", health.json["model_availability"]["available_models"])
